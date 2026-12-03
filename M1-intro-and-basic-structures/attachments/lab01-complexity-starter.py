@@ -60,31 +60,51 @@ POW_CALLS = 20_000    # вызовов binary_pow на один замер: ин
 
 
 def array_sum(a: list[int]) -> int:
-    """Сумма элементов массива. Ожидаемая сложность: TODO (обосновать в отчёте)."""
-    # TODO: реализовать циклом
-    raise NotImplementedError
+    """Сумма элементов массива. Ожидаемая сложность: O(n) — один проход."""
+    total = 0
+    for x in a:
+        total += x
+    return total
 
 
 def array_max(a: list[int]) -> int:
-    """Максимум массива (массив непуст). Ожидаемая сложность: TODO."""
-    # TODO: реализовать циклом
-    raise NotImplementedError
+    """Максимум массива (массив непуст). Ожидаемая сложность: O(n)."""
+    m = a[0]
+    for x in a[1:]:
+        if x > m:
+            m = x
+    return m
 
 
 def count_equal_pairs(a: list[int]) -> int:
-    """Число пар (i, j), i < j, таких что a[i] == a[j]. Ожидаемая сложность: TODO."""
-    # TODO: реализовать двойным циклом
-    raise NotImplementedError
+    """Число пар (i, j), i < j, таких что a[i] == a[j]. Ожидаемая сложность: O(n²)."""
+    count = 0
+    n = len(a)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if a[i] == a[j]:
+                count += 1
+    return count
 
 
 def binary_pow(x: int, n: int, mod: int | None = None) -> int:
-    """Бинарное возведение в степень, n >= 0. Ожидаемая сложность: TODO.
+    """Бинарное возведение в степень, n >= 0. Ожидаемая сложность: O(log n).
 
     При заданном mod все умножения выполняются по модулю (результат x**n % mod).
     """
-    # TODO: реализовать через квадрирование; при mod применять % mod после
-    # каждого умножения
-    raise NotImplementedError
+    result = 1
+    if mod is not None:
+        x %= mod
+    while n > 0:
+        if n & 1:
+            result = result * x
+            if mod is not None:
+                result %= mod
+        x = x * x
+        if mod is not None:
+            x %= mod
+        n >>= 1
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -169,8 +189,13 @@ def self_check() -> None:
         x, n = rng.randint(2, 50), rng.randint(0, 64)
         assert binary_pow(x, n, mod=POW_MOD) == pow(x, n, POW_MOD)
 
-    # TODO: добавить собственные проверки инвариантов и описать их в отчёте
-    # (например: count_equal_pairs на массиве из попарно различных элементов = 0).
+    # Собственные инварианты
+    assert count_equal_pairs(list(range(100))) == 0
+    for m in (2, 3, 5, 10):
+        assert count_equal_pairs([1] * m) == m * (m - 1) // 2
+    for x, e in ((2, 0), (3, 5), (7, 13)):
+        assert binary_pow(x, e) == pow(x, e)
+
     print("self_check: OK")
 
 
@@ -288,9 +313,6 @@ def plot_results(results: dict[str, list[tuple[int, float]]], out_dir: Path) -> 
     fig2.savefig(pow_path, dpi=150)
 
     print(f"\nГрафики сохранены:\n  {loglog_path}\n  {pow_path}")
-    # TODO: в отчёте объяснить, почему для binary_pow выбраны ЛИНЕЙНЫЕ оси
-    # по log₂ n, а не log-log (какой вид имеет логарифмическая зависимость
-    # в осях log-log и почему по ней трудно судить о порядке роста).
 
 
 # ---------------------------------------------------------------------------
@@ -315,8 +337,6 @@ def main() -> None:
     print("\nНаклон в осях log-log (оценка показателя степени):")
     for name in ("array_sum", "array_max", "count_equal_pairs"):
         print(f"  {name:20s} {log_log_slope(results[name]):.3f}")
-    # TODO: сопоставить наклоны с аналитическими оценками из отчёта
-    # и объяснить расхождения (константы, кэш, накладные расходы интерпретатора).
 
     plot_results(results, args.out)
 
