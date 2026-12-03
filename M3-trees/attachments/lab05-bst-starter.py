@@ -12,12 +12,14 @@
 from __future__ import annotations
 
 import argparse
+import math
 import random
 import statistics
 import sys
 import time
 import traceback
 from collections import deque
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # 1. Бинарное дерево поиска (реализуется вручную, без сторонних библиотек)
@@ -39,8 +41,8 @@ class BST:
     """Бинарное дерево поиска без дубликатов ключей.
 
     Инвариант: для каждого узла все ключи левого поддерева меньше key,
-    все ключи правого — больше. Ожидаемая сложность операций: TODO
-    (выразить через высоту h и обосновать в отчёте).
+    все ключи правого — больше. Сложность операций O(h), где h — высота;
+    на случайных данных h ≈ O(log n), на упорядоченных — O(n).
     """
 
     def __init__(self) -> None:
@@ -48,13 +50,32 @@ class BST:
 
     def insert(self, key: int) -> None:
         """Вставка ключа; повторная вставка существующего ключа игнорируется."""
-        # TODO: спуск от корня до свободной позиции с сохранением инварианта
-        raise NotImplementedError
+        if self.root is None:
+            self.root = Node(key)
+            return
+        node = self.root
+        while True:
+            if key < node.key:
+                if node.left is None:
+                    node.left = Node(key)
+                    return
+                node = node.left
+            elif key > node.key:
+                if node.right is None:
+                    node.right = Node(key)
+                    return
+                node = node.right
+            else:
+                return  # дубликат игнорируется
 
     def search(self, key: int) -> bool:
         """Возвращает True, если ключ есть в дереве."""
-        # TODO: спуск от корня со сравнением ключей
-        raise NotImplementedError
+        node = self.root
+        while node is not None:
+            if key == node.key:
+                return True
+            node = node.left if key < node.key else node.right
+        return False
 
     def delete(self, key: int) -> None:
         """Удаление ключа. Обработать три случая:
@@ -65,30 +86,87 @@ class BST:
            поддерева) и удалить преемника из правого поддерева.
         Отсутствующий ключ игнорируется.
         """
-        # TODO: реализовать все три случая
-        raise NotImplementedError
+        self.root = self._delete(self.root, key)
+
+    def _delete(self, node: Node | None, key: int) -> Node | None:
+        if node is None:
+            return None
+        if key < node.key:
+            node.left = self._delete(node.left, key)
+        elif key > node.key:
+            node.right = self._delete(node.right, key)
+        else:
+            # найден узел с ключом key
+            if node.left is None:
+                return node.right
+            if node.right is None:
+                return node.left
+            # два ребёнка: минимум правого поддерева
+            succ = node.right
+            while succ.left is not None:
+                succ = succ.left
+            node.key = succ.key
+            node.right = self._delete(node.right, succ.key)
+        return node
 
     # -- Обходы --------------------------------------------------------------
 
     def in_order(self) -> list[int]:
         """Симметричный обход (лево — узел — право): рекурсивно."""
-        # TODO: для корректного BST результат — возрастающая последовательность
-        raise NotImplementedError
+        result: list[int] = []
+
+        def walk(node: Node | None) -> None:
+            if node is None:
+                return
+            walk(node.left)
+            result.append(node.key)
+            walk(node.right)
+
+        walk(self.root)
+        return result
 
     def pre_order(self) -> list[int]:
         """Прямой обход (узел — лево — право): рекурсивно."""
-        # TODO
-        raise NotImplementedError
+        result: list[int] = []
+
+        def walk(node: Node | None) -> None:
+            if node is None:
+                return
+            result.append(node.key)
+            walk(node.left)
+            walk(node.right)
+
+        walk(self.root)
+        return result
 
     def post_order(self) -> list[int]:
         """Обратный обход (лево — право — узел): рекурсивно."""
-        # TODO
-        raise NotImplementedError
+        result: list[int] = []
+
+        def walk(node: Node | None) -> None:
+            if node is None:
+                return
+            walk(node.left)
+            walk(node.right)
+            result.append(node.key)
+
+        walk(self.root)
+        return result
 
     def level_order(self) -> list[int]:
         """Обход в ширину по уровням: итеративно через очередь (deque)."""
-        # TODO: использовать collections.deque, без рекурсии
-        raise NotImplementedError
+        result: list[int] = []
+        if self.root is None:
+            return result
+        queue: deque[Node] = deque([self.root])
+        while queue:
+            node = queue.popleft()
+            result.append(node.key)
+            if node.left is not None:
+                queue.append(node.left)
+            if node.right is not None:
+                queue.append(node.right)
+        return result
 
     # -- Характеристики дерева ----------------------------------------------
 
@@ -97,13 +175,21 @@ class BST:
 
         Пустое дерево имеет высоту -1, дерево из одного узла — 0.
         """
-        # TODO
-        raise NotImplementedError
+        def walk(node: Node | None) -> int:
+            if node is None:
+                return -1
+            return 1 + max(walk(node.left), walk(node.right))
+
+        return walk(self.root)
 
     def size(self) -> int:
         """Число узлов в дереве."""
-        # TODO
-        raise NotImplementedError
+        def walk(node: Node | None) -> int:
+            if node is None:
+                return 0
+            return 1 + walk(node.left) + walk(node.right)
+
+        return walk(self.root)
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +361,6 @@ def check_against_reference() -> None:
                 tree.delete(k)
                 etalon.discard(k)
                 op = f"delete({k})"
-            # Инвариант BST: in-order даёт строго возрастающую последовательность ключей
             got = tree.in_order()
             expect(got == sorted(etalon), f"прогон {run}, команда №{step} {op}: "
                                           f"in_order() = {got}, эталон {sorted(etalon)}")
@@ -294,6 +379,23 @@ def check_against_reference() -> None:
                f"{where}: height() = {got} при {n} узлах, возможно от {low} до {high}")
 
 
+def check_bst_invariant_recursive() -> None:
+    """Собственная проверка: рекурсивный обход с границами (min, max) для каждого узла."""
+    def validate(node: Node | None, low: float, high: float) -> bool:
+        if node is None:
+            return True
+        if not (low < node.key < high):
+            return False
+        return validate(node.left, low, node.key) and validate(node.right, node.key, high)
+
+    rng = random.Random(1)
+    for _ in range(50):
+        keys = rng.sample(range(-100, 100), rng.randint(0, 40))
+        tree = build(keys)
+        expect(validate(tree.root, float("-inf"), float("inf")),
+               f"нарушен инвариант BST для вставок {keys}")
+
+
 def self_check() -> None:
     """Все проверки по разделам; при любой ошибке замеры не выполняются."""
     checks = (
@@ -303,6 +405,7 @@ def self_check() -> None:
         ("удаление", check_delete),
         ("удаление узла с двумя детьми", check_delete_two_children),
         ("сверка с эталоном set/sorted", check_against_reference),
+        ("инвариант BST с границами", check_bst_invariant_recursive),
     )
     failed = 0
     print("self_check:")
@@ -322,8 +425,6 @@ def self_check() -> None:
             failed += 1
         else:
             print(f"  {name}: OK")
-    # TODO: добавить собственные проверки (например, инвариант BST после каждой
-    #       операции рекурсивной проверкой с границами) и описать их в отчёте.
     if failed:
         raise SystemExit(f"self_check: не пройдено разделов — {failed}; "
                          f"замеры выполняются только после всех проверок.")
@@ -350,9 +451,20 @@ def bench(fn) -> float:
     return statistics.median(times)
 
 
-def run_benchmarks(seed: int) -> None:
+def log_log_slope(points: list[tuple[int, float]]) -> float:
+    """Наклон прямой в осях (log n, log t)."""
+    xs = [math.log10(n) for n, _ in points]
+    ys = [math.log10(t) for _, t in points]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    return (sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+            / sum((x - mx) ** 2 for x in xs))
+
+
+def run_benchmarks(seed: int) -> dict:
     """Сравнение времени QUERIES поисков в BST и в списке (оператор in)."""
     rng = random.Random(seed)
+    results: dict[str, list[tuple[int, float]]] = {"bst": [], "list": []}
+    heights: list[tuple[int, int]] = []
     print(f"{'n':>8} {'h(BST)':>7} {'t_bst, c':>10} {'t_list, c':>10}")
     for n in SIZES:
         keys = rng.sample(range(10 * n), n)   # случайные ключи без повторов
@@ -369,22 +481,84 @@ def run_benchmarks(seed: int) -> None:
             for q in queries:
                 q in keys  # линейный поиск для сравнения
 
-        print(f"{n:>8} {tree.height():>7} "
-              f"{bench(search_bst):>10.6f} {bench(search_list):>10.6f}")
-    # TODO: оформить результаты таблицей/графиком в отчёте;
-    # TODO: сопоставить рост t_bst с высотой дерева, а t_list — с n;
-    # TODO: в отчёте объяснить деградацию BST на упорядоченных ключах
-    #       и гарантию высоты AVL-дерева (не более 1,44*log2(n)) — мостик к ДЗ 2.
+        t_bst = bench(search_bst)
+        t_list = bench(search_list)
+        results["bst"].append((n, t_bst))
+        results["list"].append((n, t_list))
+        heights.append((n, tree.height()))
+        print(f"{n:>8} {tree.height():>7} {t_bst:>10.6f} {t_list:>10.6f}")
+
+    print("\nНаклоны log-log:")
+    for name, points in results.items():
+        print(f"  {name:10s} {log_log_slope(points):.2f}")
+    print("Ожидаемо: bst ≈ 0.5–1 (поиск за O(h), h ~ log n), list ≈ 1 (линейный поиск).")
+    return {"search": results, "heights": heights}
+
+
+# ---------------------------------------------------------------------------
+# 4. График
+# ---------------------------------------------------------------------------
+
+
+def plot_results(results: dict, out_dir: Path) -> None:
+    """Log-log: время поиска в BST vs список; вторая панель — высота BST от n."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        print("\nmatplotlib не установлен — графики пропущены "
+              "(pip install -r requirements.txt)")
+        return
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fig, (ax_t, ax_h) = plt.subplots(1, 2, figsize=(12, 4.5))
+    for name, points in results["search"].items():
+        ax_t.plot([n for n, _ in points], [t for _, t in points], marker="o",
+                  label=f"{name} (наклон ≈ {log_log_slope(points):.2f})")
+    ax_t.set_xscale("log")
+    ax_t.set_yscale("log")
+    ax_t.set_xlabel("размер входа n")
+    ax_t.set_ylabel("время на {} запросов, с".format(QUERIES))
+    ax_t.set_title("Поиск: BST vs список")
+    ax_t.grid(True, which="both", linewidth=0.3)
+    ax_t.legend()
+
+    heights = results["heights"]
+    ns = [n for n, _ in heights]
+    hs = [h for _, h in heights]
+    ax_h.plot(ns, hs, marker="o", label="h(BST)")
+    ax_h.plot(ns, [math.log2(n) for n in ns], linestyle="--", label="log₂ n (идеал)")
+    ax_h.set_xscale("log")
+    ax_h.set_xlabel("размер входа n")
+    ax_h.set_ylabel("высота дерева")
+    ax_h.set_title("Высота BST на случайных данных")
+    ax_h.grid(True, which="both", linewidth=0.3)
+    ax_h.legend()
+
+    fig.tight_layout()
+    out_path = out_dir / "lab05_bst.png"
+    fig.savefig(out_path, dpi=150)
+    print(f"\nГрафик сохранён: {out_path}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--variant", type=int, required=True, help="номер варианта")
+
+    # Дефолт: reports/<labNN>/ в корне репозитория.
+    default_out = (Path(__file__).resolve().parent.parent.parent
+                   / "reports"
+                   / Path(__file__).stem.split("-")[0])
+    ap.add_argument("--out", type=Path, default=default_out,
+                    help="каталог для графиков (по умолчанию reports/<labNN>)")
     args = ap.parse_args()
+
     seed = 30 + args.variant  # seed по варианту — см. docs/reproducibility.md
     random.seed(seed)
     self_check()
-    run_benchmarks(seed)
+    results = run_benchmarks(seed)
+    plot_results(results, args.out)
 
 
 if __name__ == "__main__":
