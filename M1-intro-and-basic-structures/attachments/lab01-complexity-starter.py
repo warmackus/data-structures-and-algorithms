@@ -283,6 +283,8 @@ def plot_results(results: dict[str, list[tuple[int, float]]], out_dir: Path) -> 
               "(pip install -r requirements.txt)")
         return
 
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     power_law = ("array_sum", "array_max", "count_equal_pairs")
     fig, ax = plt.subplots(figsize=(7, 5))
     for name in power_law:
@@ -324,8 +326,14 @@ def main() -> None:
     ap.add_argument("--variant", type=int, required=True, help="номер варианта")
     ap.add_argument("--data", type=Path, default=None,
                     help="каталог с данными варианта (по умолчанию ищется data/generated)")
-    ap.add_argument("--out", type=Path, default=Path.cwd(),
-                    help="каталог для графиков (по умолчанию текущий)")
+
+    # Дефолт: reports/<labNN>/ в корне репозитория (рядом с папкой скрипта).
+    # Имя лабы берётся из имени файла: lab01-complexity-starter.py -> lab01.
+    default_out = (Path(__file__).resolve().parent.parent.parent
+                   / "reports"
+                   / Path(__file__).stem.split("-")[0])
+    ap.add_argument("--out", type=Path, default=default_out,
+                    help="каталог для графиков (по умолчанию reports/<labNN>)")
     args = ap.parse_args()
 
     data_dir = find_data_dir(args.data)
